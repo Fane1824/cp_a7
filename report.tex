@@ -1,0 +1,460 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{float}
+
+\title{Hypothesis Testing using Language Models}
+\author{Ishaan Romil \\ 2023114011}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+
+This assignment studies the relationship between language model probability and human acceptability judgments. The main idea is to test whether more acceptable sentences also receive higher probability under language models. I trained bigram and trigram language models on the Brown corpus using SRILM with Kneser-Ney interpolation and then evaluated them on the BNC acceptability dataset.
+
+The assignment also studies the relationship between word length, frequency, and information content. For this part, I combined the BNC dataset and the Brown corpus, converted all words to lowercase, removed punctuation tokens, and calculated word-level statistics such as word length, frequency, and information content.
+
+\section{Question 1: Computing Language Model Scores}
+
+\subsection{Method}
+
+For Question 1, I trained two language models on the Brown corpus:
+
+\begin{itemize}
+    \item A bigram language model.
+    \item A trigram language model.
+\end{itemize}
+
+Both models were trained using SRILM with Kneser-Ney discounting and interpolation. I also trained a unigram model because it was required for calculating SLOR.
+
+For every sentence in the BNC acceptability dataset, I calculated the following three scores:
+
+\begin{enumerate}
+    \item \textbf{Total log-probability}
+    \[
+    \log P_{\text{model}}(w_{1:n})
+    \]
+
+    \item \textbf{Average per-word log-probability}
+    \[
+    \frac{1}{n} \log P_{\text{model}}(w_{1:n})
+    \]
+
+    \item \textbf{SLOR}
+
+    The assignment defines SLOR as:
+    \[
+    \text{SLOR}_{\text{unnorm}}(s) = \log P_{\text{model}}(w_{1:n}) - \log P_{\text{unigram}}(w_{1:n})
+    \]
+
+    I also compute the length-normalized variant, which divides by sentence length:
+    \[
+    \text{SLOR}_{\text{norm}}(s) = \frac{\log P_{\text{model}}(w_{1:n}) - \log P_{\text{unigram}}(w_{1:n})}{n}
+    \]
+\end{enumerate}
+
+The unnormalized version follows the assignment formula directly. The normalized version follows the standard definition from Lau et al.\ (2016), dividing by $n$ to make the score comparable across sentences of different lengths. $w_{1:n}$ represents the full sentence and $n$ is the number of words in the sentence. The total log-probability directly measures how likely the sentence is under the language model. The average log-probability normalizes the score by sentence length. SLOR compares the sentence probability under the bigram or trigram model with its probability under a unigram model, so it reduces the effect of raw word frequency.
+
+\subsection{Interpretation of Scores}
+
+The reason for calculating these three scores is that raw sentence probability can be affected by factors that are not directly related to grammatical acceptability. For example, longer sentences naturally tend to have lower total probability because they contain more words. Similarly, sentences containing frequent words may get high probability even if their structure is not very natural.
+
+Therefore, average log-probability and SLOR are useful because they attempt to reduce some of these confounds. In particular, SLOR is important because it adjusts the language model probability using a unigram baseline.
+
+\section{Question 2: Spearman Correlation with Human Ratings}
+
+\subsection{Method}
+
+After computing the language model scores, I calculated the Spearman correlation coefficient between each score and the mean human acceptability rating. I used Spearman correlation because the hypothesis is about a monotonic relationship: if language model scores increase, human acceptability should also tend to increase.
+
+I calculated correlations using both raw mean ratings and ratings normalized within each MOP scale. The normalized ratings are useful because the BNC dataset contains ratings collected under different rating scales.
+
+\subsection{Results}
+
+The Spearman correlation results obtained were approximately as follows:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Score} & \textbf{Raw Rating Spearman} & \textbf{MOP-Normalized Spearman} \\
+\midrule
+Trigram total log-probability     & 0.176 & 0.208 \\
+Trigram average log-probability   & 0.100 & 0.133 \\
+Trigram SLOR                      & 0.125 & 0.153 \\
+Bigram total log-probability      & 0.174 & 0.207 \\
+Bigram average log-probability    & 0.095 & 0.130 \\
+Bigram SLOR                       & 0.123 & 0.154 \\
+\bottomrule
+\end{tabular}
+\caption{Spearman correlation between language model scores and human acceptability ratings}
+\label{tab:spearman_ngram}
+\end{table}
+
+\subsection{Discussion}
+
+The results show that all six language model scores have positive Spearman correlations with human acceptability ratings. This means that, in general, sentences with higher language model probability also tend to receive higher human acceptability ratings.
+
+The best-performing score in my experiment was the \textbf{trigram total log-probability}, with a Spearman correlation of around 0.176 using raw ratings and around 0.208 using MOP-normalized ratings. The bigram total log-probability was very close, with a correlation of around 0.174 raw and 0.207 normalized.
+
+The trigram model performed slightly better than the bigram model. This is expected because a trigram model uses a larger context, since it conditions each word on the previous two words rather than only the previous one word. Because of this, the trigram model can capture more local syntactic and lexical patterns.
+
+However, the correlations are not very high. This suggests that sentence acceptability is related to probability, but it is not the same as probability. A sentence can be rare but still grammatical and acceptable, while another sentence can contain common words but still sound unnatural. Therefore, the results weakly support the hypothesis that acceptability increases with language model probability, but they also show that probability alone cannot fully explain human acceptability judgments.
+
+\section{Question 3: Word Length, Frequency, and Information Content}
+
+\subsection{Dataset Preparation}
+
+For Question 3, I combined the BNC acceptability dataset and the Brown corpus. All words were converted to lowercase, and punctuation tokens were removed. For each non-punctuation word, I calculated its length as the number of alphabetic letters.
+
+After preprocessing, the combined dataset contained approximately:
+
+\[
+\text{Total tokens} = 1{,}095{,}873
+\]
+
+\[
+\text{Vocabulary size} = 43{,}747
+\]
+
+\subsection{Word Length Distribution}
+
+Figure~\ref{fig:histogram} shows the histogram of word lengths in the dataset.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{outputs/q3_histogram_word_lengths.png}
+\caption{Histogram of word lengths}
+\label{fig:histogram}
+\end{figure}
+
+The histogram shows that most word types have lengths between around 5 and 10 letters. The peak is around 7 letters. Very short words and very long words are much less common as word types. This is expected because English vocabulary contains many medium-length content words, while one-letter and two-letter word types are limited.
+
+\section{Testing the Hypothesis: Information Content vs Frequency}
+
+The hypothesis for this part is that \textbf{information content is a better predictor of word length than frequency}. To test this, I calculated two predictors for each word type:
+
+\begin{itemize}
+    \item \textbf{Frequency:} number of times the word occurs in the combined dataset.
+    \item \textbf{Information content:} average contextual surprisal of the word.
+\end{itemize}
+
+I defined information content as:
+
+\[
+IC(w) = \frac{1}{N_w} \sum_{i=1}^{N_w} -\log_2 P(w_i \mid w_{i-2}, w_{i-1})
+\]
+
+Here, $N_w$ is the number of occurrences of word $w$. In simple terms, a word has high information content if it is difficult to predict from the previous two words. A word has low information content if it is easy to predict from context.
+
+To compare the two predictors, I fitted two separate linear regression models:
+
+\[
+\text{Model 1: Word Length} \sim \log_{10}(\text{Frequency})
+\]
+
+\[
+\text{Model 2: Word Length} \sim \text{Information Content}
+\]
+
+The regression results were:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Predictor} & $R^2$ & \textbf{RMSE} \\
+\midrule
+$\log_{10}$(Frequency)   & 0.0393 & 2.475 \\
+Information Content       & 0.0018 & 2.523 \\
+\bottomrule
+\end{tabular}
+\caption{Regression comparison for predicting word length}
+\label{tab:regression_ngram}
+\end{table}
+
+In my experiment, $\log_{10}$(frequency) gave a better fit than information content because it had a higher $R^2$ value and a lower RMSE. This means that frequency explained more variation in word length than my information-content estimate.
+
+However, the $R^2$ value for frequency is still quite small. This means that even frequency is not a very strong predictor by itself. The result mainly shows a weak tendency that frequent words are shorter.
+
+Therefore, my result does not strongly support the hypothesis. Instead, with my current implementation and preprocessing, frequency performed better than information content. One possible reason is that my information-content measure was based on a simple trigram model, which only uses the previous two words as context. It may not fully capture richer contextual predictability.
+
+Importantly, when I repeated this analysis using GPT-2 as the language model (see Section~\ref{sec:extra_credit}), the results reversed: GPT-2 information content ($R^2 = 0.065$) outperformed frequency ($R^2 = 0.039$) as a predictor of word length. This validates the intuition that the trigram IC estimate was too weak, and that with a better language model, information content is indeed a better predictor --- consistent with the Piantadosi et al.\ hypothesis.
+
+\section{Shortest Words in the Dataset}
+
+The shortest words in the dataset were words of length 1. The most frequent one-letter words included:
+
+\[
+\text{a, i, s, c, u, b, p, m, e, d}
+\]
+
+Among these, \textit{a} and \textit{i} are genuine English words. They are naturally very short because they are extremely common and easy to recognize in context. This fits the general idea that frequent and predictable words tend to be shorter.
+
+However, some of the other one-letter tokens, such as \textit{s}, \textit{c}, \textit{u}, \textit{b}, and \textit{p}, are not always normal standalone English words. They may appear because of abbreviations, initials, contractions, possessives, or tokenization issues. For example, a possessive form like \textit{John's} may sometimes produce an isolated \textit{s}, depending on preprocessing.
+
+Overall, the shortest genuine words are mainly common function words or pronouns, especially \textit{a} and \textit{i}.
+
+\section{Pearson Correlation Between Length and Frequency}
+
+The Pearson correlation between word length and frequency was:
+
+\[
+r = -0.058
+\]
+
+with a very small p-value:
+
+\[
+p = 2.54 \times 10^{-34}
+\]
+
+This is a weak negative correlation. It means that words with higher frequency tend to be slightly shorter, but the relationship is not very strong. The p-value is very small because the vocabulary size is large, but the magnitude of the correlation is still weak.
+
+This result supports the basic Zipfian tendency that frequent words are shorter. However, it also shows that word length cannot be explained by frequency alone.
+
+\section{Plot: Word Length vs Frequency}
+
+Figure~\ref{fig:len_freq} shows word length on the X-axis and frequency on the Y-axis.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{outputs/q3_length_vs_frequency.png}
+\caption{Word length vs frequency}
+\label{fig:len_freq}
+\end{figure}
+
+The graph shows that the highest-frequency words are mostly short words. Most of the very frequent words are concentrated between 1 and 5 letters. However, the graph is also highly skewed because a small number of words occur extremely frequently, while most words occur rarely.
+
+This plot visually supports the weak negative relationship between word length and frequency. Shorter words are more likely to have high frequency, but frequency varies a lot within each word-length group.
+
+\section{Plot: $\log_{10}$(Word Length) vs $\log_{10}$(Frequency)}
+
+Figure~\ref{fig:loglog} shows the same relationship using log-scaled word length and log-scaled frequency.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{outputs/q3_log_length_vs_log_frequency.png}
+\caption{$\log_{10}$(word length) vs $\log_{10}$(frequency)}
+\label{fig:loglog}
+\end{figure}
+
+The log-log graph makes the relationship easier to interpret because raw frequency is extremely skewed. In this graph, we can see a clearer downward tendency: shorter words generally have higher frequencies, and longer words generally occur less frequently.
+
+Still, the points are widely scattered. This means the relationship is not perfect. Frequency is related to word length, but it is not enough to fully predict word length.
+
+\section{Plot: $\log_{10}$(Word Length) vs Information Content}
+
+Figure~\ref{fig:log_ic} shows $\log_{10}$(word length) on the X-axis and information content on the Y-axis.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{outputs/q3_log_length_vs_information_content.png}
+\caption{$\log_{10}$(word length) vs information content}
+\label{fig:log_ic}
+\end{figure}
+
+In theory, if word lengths are optimized for efficient communication, then longer words should generally carry more information. So, we might expect information content to increase as word length increases.
+
+In my result, the pattern is not very strong. There is no clear linear relationship between log word length and information content. This matches the regression result, where information content had a much lower $R^2$ value than frequency.
+
+A likely reason is that my information-content estimate was based on a simple trigram model. A trigram model only looks at the previous two words, so it cannot capture long-range dependencies, syntax, semantics, or discourse context. Because of this, the information-content values are only an approximation.
+
+\section{Are Word Lengths Optimized for Efficient Communication?}
+
+Based on my results, I would say that there is some evidence that word lengths are shaped by communicative efficiency, but my experiment does not fully prove the stronger claim that information content is a better predictor than frequency.
+
+The clearest pattern in my results is that frequent words tend to be shorter. This matches Zipf's classic observation that common words are usually short. The Pearson correlation between length and frequency was negative, and the plots also show that very frequent words are mostly short.
+
+However, the paper by Piantadosi, Tily, and Gibson argues that frequency alone is not the best explanation. Their main point is that word length is better explained by average information content, because language is context-dependent. A word may be frequent overall, but if it is surprising in a particular context, it can still carry a lot of information. According to this view, efficient communication should make predictable words shorter and more informative words longer.
+
+My results only partially connect to this idea. I found that frequency predicted word length better than my information-content measure. So my experiment supports the weaker Zipfian pattern, but it does not strongly support the stronger Piantadosi et al.\ claim.
+
+However, this does not necessarily disprove their argument. My information-content measure was simple and based on a trigram model. A better model with richer context, such as a neural language model, may estimate information content more accurately. Also, more careful preprocessing could reduce artifacts such as initials, abbreviations, and tokenization errors.
+
+Indeed, when I repeated this analysis using GPT-2 (Section~\ref{sec:extra_credit}), the results supported the Piantadosi hypothesis: GPT-2 contextual surprisal ($R^2 = 0.065$) was a better predictor of word length than frequency ($R^2 = 0.039$). This confirms that the quality of the information-content estimate matters greatly, and that with a sufficiently expressive language model, information content does outperform frequency as a predictor of word length.
+
+Overall, word lengths are probably influenced by several factors together: frequency, predictability in context, historical language change, phonology, morphology, and ease of production. My results show that shorter words tend to be more frequent, and with a neural language model, information content surpasses frequency as a predictor. This provides partial support for the efficient communication hypothesis.
+
+\section{Extra Credit: Neural Language Model Experiment using GPT-2}
+\label{sec:extra_credit}
+
+For the extra credit part, I repeated the main parts of the assignment using a neural language model. I used \textbf{GPT-2 small}, a pretrained causal language model. I chose GPT-2 instead of BERT because GPT-2 is naturally suited for left-to-right probability estimation. Since GPT-2 predicts the next token from the previous context, it can directly assign log-probability scores to sentences.
+
+\subsection{Model Details}
+
+For the extra-credit task, I used \textbf{GPT-2 small} as the neural language model. GPT-2 is a pretrained causal transformer language model, which means it predicts each token using only the tokens that come before it. This makes it suitable for computing sentence probabilities and token-level surprisal values.
+
+The model used was:
+
+\begin{itemize}
+    \item \textbf{Model name:} \texttt{gpt2} (from Hugging Face)
+    \item \textbf{Architecture:} Transformer decoder, 12 layers, 12 attention heads
+    \item \textbf{Parameters:} 117M
+    \item \textbf{Tokenizer:} GPT-2 BPE tokenizer (subword tokenization)
+    \item \textbf{Context window:} 1024 tokens
+\end{itemize}
+
+\subsubsection{Sentence Scoring}
+
+For each BNC sentence, I computed the total sentence log-probability under GPT-2 by summing the log-probabilities of each subword token conditioned on all preceding tokens. I prepended the end-of-sequence token as a beginning-of-sentence marker so that the first real token could be scored.
+
+I then computed the same three scores as in Q1:
+\begin{enumerate}
+    \item Total log-probability: $\log P_{\text{GPT-2}}(w_{1:n})$
+    \item Average per-word log-probability: $\frac{1}{n} \log P_{\text{GPT-2}}(w_{1:n})$, where $n$ is the number of words (not subword tokens)
+    \item SLOR: $\frac{\log P_{\text{GPT-2}}(w_{1:n}) - \log P_{\text{unigram}}(w_{1:n})}{n}$, using a Brown-corpus unigram model as the baseline
+\end{enumerate}
+
+\subsubsection{Word-level Information Content}
+
+For Q3, I computed the GPT-2 contextual surprisal for each word in each sentence. Because GPT-2 uses subword (BPE) tokenization, a single word may be split into multiple tokens. I defined the surprisal of a word as the sum of the negative log-probabilities of all its subword tokens:
+
+\[
+\text{Surprisal}_{\text{GPT-2}}(w) = \sum_{j \in \text{tokens}(w)} -\log_2 P_{\text{GPT-2}}(t_j \mid t_{<j})
+\]
+
+The information content of a word type is then the average surprisal across all its occurrences in the combined corpus.
+
+\subsection{Q1/Q2 Results: Sentence Acceptability}
+
+Table~\ref{tab:spearman_gpt2} shows the Spearman correlation between GPT-2 sentence scores and human acceptability ratings.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Score} & \textbf{Raw Rating Spearman} & \textbf{MOP-Normalized Spearman} \\
+\midrule
+GPT-2 total log-probability       & 0.242 & 0.282 \\
+GPT-2 average log-probability     & 0.139 & 0.172 \\
+GPT-2 SLOR                        & 0.154 & 0.184 \\
+\bottomrule
+\end{tabular}
+\caption{Spearman correlation between GPT-2 scores and human acceptability ratings}
+\label{tab:spearman_gpt2}
+\end{table}
+
+All three GPT-2 scores show positive Spearman correlations with human ratings, and all are statistically significant ($p < 10^{-5}$).
+
+\subsubsection{Comparison with N-gram Models}
+
+Table~\ref{tab:comparison} compares the best-performing score from each model type.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model} & \textbf{Best Score} & \textbf{Raw Spearman} & \textbf{Normalized Spearman} \\
+\midrule
+Trigram (SRILM) & Total log-prob  & 0.176 & 0.208 \\
+Bigram (SRILM)  & Total log-prob  & 0.174 & 0.207 \\
+GPT-2 small     & Total log-prob  & 0.242 & 0.282 \\
+\bottomrule
+\end{tabular}
+\caption{Best Spearman correlations: n-gram models vs GPT-2}
+\label{tab:comparison}
+\end{table}
+
+GPT-2 achieves notably higher correlations than both n-gram models. The GPT-2 total log-probability Spearman correlation with raw ratings is 0.242, compared to 0.176 for the best n-gram model --- a relative improvement of about 37\%. With MOP-normalized ratings, the improvement is from 0.208 to 0.282 (about 36\%).
+
+This improvement is expected because GPT-2 captures much longer-range dependencies than a trigram model. GPT-2 can attend to context up to 1024 tokens away, allowing it to model syntactic structure, semantic coherence, and discourse-level patterns that n-gram models miss entirely.
+
+As with the n-gram models, the total log-probability score outperforms both the average per-word score and SLOR. This is consistent across all models tested.
+
+\subsection{Q3 Results: Word Length and Information Content}
+
+\subsubsection{Word Length Distribution}
+
+The word length distribution using GPT-2 is the same as in the n-gram analysis (since the underlying corpus is identical). The combined vocabulary contains 43,747 word types.
+
+\subsubsection{Regression Comparison}
+
+Table~\ref{tab:regression_gpt2} shows the regression results using GPT-2 information content.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Predictor} & $R^2$ & \textbf{RMSE} \\
+\midrule
+$\log_{10}$(Frequency)               & 0.0393 & 2.475 \\
+GPT-2 Information Content             & 0.0655 & 2.441 \\
+\bottomrule
+\end{tabular}
+\caption{Regression comparison using GPT-2 information content}
+\label{tab:regression_gpt2}
+\end{table}
+
+This is the key finding: when using GPT-2 contextual surprisal as the information content measure, information content ($R^2 = 0.065$) \textbf{outperforms} frequency ($R^2 = 0.039$) as a predictor of word length. This is the opposite of what was found with the trigram-based IC estimate ($R^2 = 0.002$).
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{IC Measure} & \textbf{IC $R^2$} & \textbf{Frequency $R^2$} & \textbf{IC $>$ Frequency?} \\
+\midrule
+Trigram surprisal   & 0.0018 & 0.0393 & No \\
+GPT-2 surprisal     & 0.0655 & 0.0393 & \textbf{Yes} \\
+\bottomrule
+\end{tabular}
+\caption{Side-by-side comparison: trigram IC vs GPT-2 IC as predictors of word length}
+\label{tab:ic_comparison}
+\end{table}
+
+\subsubsection{Pearson Correlation}
+
+The Pearson correlation between word length and frequency was $r = -0.058$ ($p = 2.54 \times 10^{-34}$), identical to the n-gram analysis since the frequency data is the same.
+
+\subsubsection{Plots}
+
+Figures~\ref{fig:gpt2_len_freq}--\ref{fig:gpt2_log_ic} show the GPT-2 versions of the Q3 plots.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{outputs_gpt2/extra_q3_gpt2_length_vs_frequency.png}
+\caption{Word length vs frequency (GPT-2 analysis)}
+\label{fig:gpt2_len_freq}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{outputs_gpt2/extra_q3_gpt2_log_length_vs_log_frequency.png}
+\caption{$\log_{10}$(word length) vs $\log_{10}$(frequency) (GPT-2 analysis)}
+\label{fig:gpt2_loglog}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{outputs_gpt2/extra_q3_gpt2_log_length_vs_information_content.png}
+\caption{$\log_{10}$(word length) vs GPT-2 information content}
+\label{fig:gpt2_log_ic}
+\end{figure}
+
+Comparing Figure~\ref{fig:gpt2_log_ic} with Figure~\ref{fig:log_ic}, the GPT-2 version shows a clearer positive trend between log word length and information content. This is consistent with the improved $R^2$ value: longer words tend to have higher GPT-2 surprisal, supporting the idea that longer words carry more information.
+
+\subsection{Discussion}
+
+The GPT-2 results strengthen the findings from the n-gram analysis in two key ways:
+
+\textbf{First, for sentence acceptability (Q1/Q2):} GPT-2 achieves substantially higher Spearman correlations with human ratings than n-gram models. This confirms that the hypothesis --- acceptability increases with language model probability --- holds more strongly when the language model is more expressive. The neural model's ability to capture long-range dependencies, semantic coherence, and syntactic structure leads to probability estimates that better align with human judgments.
+
+\textbf{Second, for word length prediction (Q3):} The GPT-2 results resolve the apparent failure of the Piantadosi hypothesis in the n-gram analysis. With trigram-based IC, frequency outperformed information content ($R^2$: 0.039 vs.\ 0.002). With GPT-2 IC, this reverses: information content outperforms frequency ($R^2$: 0.065 vs.\ 0.039). This shows that the quality of the IC estimate is crucial. The trigram model's limited context window (2 words) produced noisy IC values that were poor predictors, but GPT-2's full-sentence context yields IC estimates that genuinely capture how surprising a word is, making them better predictors of word length than raw frequency.
+
+This finding is consistent with Piantadosi et al.\ (2011), who used 8-gram and 10-gram models on much larger corpora. The general principle is clear: as the language model improves, information content becomes an increasingly powerful predictor of word length, supporting the efficient communication hypothesis.
+
+\section*{References}
+
+\begin{enumerate}
+    \item Lau, J.\ H., Clark, A., \& Lappin, S.\ (2016). Grammaticality, acceptability, and probability: A probabilistic view of linguistic knowledge. \textit{Cognitive Science}, 41(5), 1202--1241.
+    \item Piantadosi, S.\ T., Tily, H., \& Gibson, E.\ (2011). Word lengths are optimized for efficient communication. \textit{Proceedings of the National Academy of Sciences}, 108(9), 3526--3529.
+    \item Radford, A., Wu, J., Child, R., Luan, D., Amodei, D., \& Sutskever, I.\ (2019). Language models are unsupervised multitask learners. \textit{OpenAI Blog}.
+\end{enumerate}
+
+\end{document}
